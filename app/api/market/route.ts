@@ -1,4 +1,5 @@
 import { badHours, type Candle } from "@/lib/math";
+import { fundingState } from "@/lib/math";
 import { cg, COIN, json, OPTIONS, sym } from "@/lib/util";
 export { OPTIONS };
 
@@ -16,9 +17,13 @@ export async function GET(req: Request) {
     const top = (der as any[]).filter((d) => d.index_id === symbol && d.contract_type === "perpetual" && d.open_interest > 0)
       .sort((a, b) => b.open_interest - a.open_interest).slice(0, 5);
     const oi = top.reduce((s, d) => s + d.open_interest, 0);
+    // CoinGecko gives no funding interval per venue, so the rate is "per funding period" (mostly 8h), not normalized.
+    // Open-interest weighted; the fetch is cached 5 min, so it does not flip every minute.
+    const fundingPct = top.length ? top.reduce((s, d) => s + d.funding_rate * d.open_interest, 0) / oi : 0;
     const perpsCrowd = top.length ? {
       openInterestUsd: oi,
-      fundingPct: top.reduce((s, d) => s + d.funding_rate * d.open_interest, 0) / oi,
+      fundingPct,
+      fundingState: fundingState(fundingPct),
       venues: top.map((d) => ({ market: d.market, fundingPct: d.funding_rate, openInterestUsd: d.open_interest })),
     } : null;
     const hourly: Candle[] = oh.map(([t, o, h, l, c]: number[]) => ({ t, o, h, l, c }));

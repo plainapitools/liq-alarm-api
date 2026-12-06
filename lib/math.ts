@@ -38,3 +38,8 @@ export function clusters(ps: Snap[], symbol: string, price: number, rangePct = 2
   });
   return { levels, counted };
 }
+
+/** Funding is per funding period (mostly 8h). Neutral baseline is about +0.01%; crowded only well beyond it. */
+export function fundingState(pct: number): "longs" | "shorts" | "neutral" {
+  return pct > 0.03 ? "longs" : pct < -0.01 ? "shorts" : "neutral";
+}
